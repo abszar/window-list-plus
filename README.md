@@ -14,6 +14,7 @@ It is a fork of the Window List extension from [gnome-shell-extensions](https://
 - **Drop files into any window.** Drag a file over a window button and hold it there for half a second: that window comes to the front so you can drop the file into it. Upstream only handles drags from apps that tell GNOME Shell about them (GTK apps); this works from any app (Chrome, Electron apps…), even when a click-through overlay window covers the screen.
 - **Clock with a seconds line.** At the right end of the bar: the time in bold, the date under it. The seconds are a line that runs around the clock like the hand of a watch, one lap per minute: it starts at the middle of the top edge, is at the middle of the right edge after 15 seconds, of the bottom edge after 30 and of the left edge after 45. When the minute is over the outline is complete; it empties and a new lap starts. The seconds are also there as small digits next to the time. It follows GNOME's 12/24-hour setting.
 - **Settings from the bar.** Right-click an empty part of the bar and choose *Window List Plus Settings*.
+- **Task Manager from the bar.** The same right-click menu opens GNOME System Monitor on its Processes tab, to find and force-quit a frozen app.
 
 Everything else (window grouping, all monitors, all workspaces, workspace switcher, right-click menus) works as in the original.
 

@@ -19,6 +19,7 @@ import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/ex
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as Util from 'resource:///org/gnome/shell/misc/util.js';
 import * as PointerWatcher from 'resource:///org/gnome/shell/ui/pointerWatcher.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
@@ -873,6 +874,11 @@ class WindowList extends St.Widget {
         // Right-click on empty bar space opens a menu with the settings.
         this._barMenu = new PopupMenu.PopupMenu(
             Main.layoutManager.dummyCursor, 0.5, St.Side.BOTTOM);
+        // GNOME System Monitor, opened on its Processes tab (where an app can
+        // be force-quit); a running instance just comes forward.
+        this._barMenu.addAction(_('Task Manager'), () => {
+            Util.spawn(['gnome-system-monitor', '--show-processes-tab']);
+        });
         this._barMenu.addAction(_('Window List Plus Settings'), () => {
             Extension.lookupByURL(import.meta.url).openPreferences();
         });
