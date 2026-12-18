@@ -132,3 +132,40 @@ export function orderByMemory(saved, items) {
     });
     return order;
 }
+
+/**
+ * Share of a window's area that lies on a screen (screens do not overlap).
+ *
+ * @param {{x: number, y: number, width: number, height: number}} rect - window frame
+ * @param {{x: number, y: number, width: number, height: number}[]} monitors - screens
+ * @returns {number} 0 (nothing visible) to 1 (fully visible)
+ */
+export function visibleFraction(rect, monitors) {
+    const area = rect.width * rect.height;
+    if (area <= 0)
+        return 1;
+
+    let visible = 0;
+    for (const m of monitors) {
+        const w = Math.min(rect.x + rect.width, m.x + m.width) - Math.max(rect.x, m.x);
+        const h = Math.min(rect.y + rect.height, m.y + m.height) - Math.max(rect.y, m.y);
+        if (w > 0 && h > 0)
+            visible += w * h;
+    }
+    return Math.min(1, visible / area);
+}
+
+/**
+ * Position that centers a window in an area; a window too big starts at its corner.
+ *
+ * @param {number} width - window width
+ * @param {number} height - window height
+ * @param {{x: number, y: number, width: number, height: number}} area - work area
+ * @returns {number[]} [x, y]
+ */
+export function centerIn(width, height, area) {
+    return [
+        area.x + Math.max(0, Math.round((area.width - width) / 2)),
+        area.y + Math.max(0, Math.round((area.height - height) / 2)),
+    ];
+}

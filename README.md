@@ -10,6 +10,7 @@ It is a fork of the Window List extension from [gnome-shell-extensions](https://
 - **Remembered order.** The order is saved after each drag and comes back after a GNOME Shell restart or a new login. After a restart each window returns to its own place; after a new login, windows of an app take that app's places in turn. Windows the bar has never seen dragged go at the end.
 - **Taller bar.** 56 px by default instead of about 45, with bigger icons to match.
 - **Live window previews.** Rest the pointer on a button for half a second and a live preview of the window appears above it (a playing video keeps playing in it). Slide along the bar and the preview follows at once. Click a preview to bring that window forward. A button that groups several windows shows them side by side.
+- **Move and Resize from the bar.** Right-click a window button and choose *Move*: the pointer jumps to the window and the window follows it until you click. The arrow keys move it too, Enter drops it, Escape puts it back. *Resize* works the same way. A window that is mostly off the screens is first brought to the middle of the screen you are on, so you can always reach it.
 - **Settings from the bar.** Right-click an empty part of the bar and choose *Window List Plus Settings*.
 
 Everything else (window grouping, all monitors, all workspaces, workspace switcher, right-click menus) works as in the original.

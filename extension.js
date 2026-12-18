@@ -22,7 +22,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {WorkspaceIndicator} from './workspaceIndicator.js';
-import {iconSizeFor, orderByMemory, orderKey, reorderIndex} from './lib.js';
+import {centerIn, iconSizeFor, orderByMemory, orderKey, reorderIndex, visibleFraction} from './lib.js';
 import {WindowPreviews} from './preview.js';
 
 // Set from the panel-height setting before the window lists are built.
@@ -73,6 +73,20 @@ class WindowContextMenu extends PopupMenu.PopupMenu {
         });
         this.addMenuItem(this._maximizeItem);
 
+        // Like Windows: the pointer jumps to the window and the window follows
+        // it until a click; arrow keys work too, Escape cancels.
+        this._moveItem = new PopupMenu.PopupMenuItem(_('Move'));
+        this._moveItem.connect('activate', (item, event) => {
+            this._beginKeyboardGrab(Meta.GrabOp.KEYBOARD_MOVING, event);
+        });
+        this.addMenuItem(this._moveItem);
+
+        this._resizeItem = new PopupMenu.PopupMenuItem(_('Resize'));
+        this._resizeItem.connect('activate', (item, event) => {
+            this._beginKeyboardGrab(Meta.GrabOp.KEYBOARD_RESIZING_UNKNOWN, event);
+        });
+        this.addMenuItem(this._resizeItem);
+
         this._closeItem = new PopupMenu.PopupMenuItem(_('Close'));
         this._closeItem.connect('activate', () => {
             this._metaWindow.delete(global.get_current_time());
@@ -94,8 +108,46 @@ class WindowContextMenu extends PopupMenu.PopupMenu {
 
             this._minimizeItem.setSensitive(this._metaWindow.can_minimize());
             this._maximizeItem.setSensitive(this._metaWindow.can_maximize());
+            this._moveItem.setSensitive(this._metaWindow.allows_move());
+            this._resizeItem.setSensitive(this._metaWindow.allows_resize());
             this._closeItem.setSensitive(this._metaWindow.can_close());
         });
+    }
+
+    _beginKeyboardGrab(grabOp, event) {
+        const window = this._metaWindow;
+        const time = event?.get_time() ?? global.get_current_time();
+
+        window.activate(time);
+        this._bringOnScreen(window);
+
+        // Same device choice as GNOME's own window menu
+        const seat = Clutter.get_default_backend().get_default_seat();
+        const device = event?.get_device();
+        const pointerTypes = [
+            Clutter.InputDeviceType.POINTER_DEVICE,
+            Clutter.InputDeviceType.TABLET_DEVICE,
+            Clutter.InputDeviceType.PEN_DEVICE,
+            Clutter.InputDeviceType.ERASER_DEVICE,
+        ];
+        const pointer = device && pointerTypes.includes(device.get_device_type())
+            ? device : seat.get_pointer();
+
+        window.begin_grab_op(grabOp, pointer, null, time, null);
+    }
+
+    _bringOnScreen(window) {
+        // A window mostly off the screens can't be reached by the pointer:
+        // center it on the screen holding the pointer first.
+        const frame = window.get_frame_rect();
+        if (visibleFraction(frame, Main.layoutManager.monitors) >= 0.5)
+            return;
+
+        const monitor = Main.layoutManager.currentMonitor;
+        const area = global.workspace_manager.get_active_workspace()
+            .get_work_area_for_monitor(monitor.index);
+        const [x, y] = centerIn(frame.width, frame.height, area);
+        window.move_frame(true, x, y);
     }
 
     _updateMinimizeItem() {

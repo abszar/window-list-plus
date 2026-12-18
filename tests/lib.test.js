@@ -1,6 +1,6 @@
 // Run with: gjs -m tests/lib.test.js
 import System from 'system';
-import {reorderIndex, iconSizeFor, previewSize, popupX, orderKey, orderByMemory} from '../lib.js';
+import {reorderIndex, iconSizeFor, previewSize, popupX, orderKey, orderByMemory, visibleFraction, centerIn} from '../lib.js';
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -98,6 +98,21 @@ check('grouped app buttons match by app',
     orderByMemory(['term|', 'chrome|'], [{app: 'chrome', id: ''}, {app: 'term', id: ''}]), [1, 0]);
 check('an app id containing the separator still parses',
     orderByMemory(['a|b|0x1', 'term|0xT'], [term, {app: 'a|b', id: '0x1'}]), [1, 0]);
+
+// visibleFraction(rect, monitors): share of a window that is on some screen
+const screens = [{x: 0, y: 0, width: 1000, height: 800}, {x: 1000, y: 0, width: 1000, height: 800}];
+check('window fully on one screen', visibleFraction({x: 100, y: 100, width: 400, height: 300}, screens), 1);
+check('window across two screens is fully visible',
+    visibleFraction({x: 800, y: 100, width: 400, height: 300}, screens), 1);
+check('window half off the right edge', visibleFraction({x: 1800, y: 0, width: 400, height: 100}, screens), 0.5);
+check('window completely off screen', visibleFraction({x: 5000, y: 5000, width: 400, height: 300}, screens), 0);
+check('empty window counts as visible', visibleFraction({x: 0, y: 0, width: 0, height: 0}, screens), 1);
+
+// centerIn(width, height, area) -> [x, y]
+check('window centered in the work area',
+    centerIn(400, 300, {x: 1000, y: 40, width: 1000, height: 760}), [1300, 270]);
+check('window larger than the area starts at its corner',
+    centerIn(1200, 900, {x: 1000, y: 40, width: 1000, height: 760}), [1000, 40]);
 
 if (failures > 0) {
     print(`${failures} failure(s)`);
