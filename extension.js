@@ -16,12 +16,14 @@ import St from 'gi://St';
 
 import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {WorkspaceIndicator} from './workspaceIndicator.js';
 import {iconSizeFor, reorderIndex} from './lib.js';
+import {WindowPreviews} from './preview.js';
 
 // Set from the panel-height setting before the window lists are built.
 let iconSize = iconSizeFor(56);
@@ -457,6 +459,10 @@ class WindowButton extends BaseButton {
         return global.display.focus_window === this.metaWindow;
     }
 
+    getPreviewWindows() {
+        return [this.metaWindow];
+    }
+
     _updateStyle() {
         super._updateStyle();
 
@@ -646,6 +652,10 @@ class AppButton extends BaseButton {
         return this.app.get_windows().filter(win => this._isWindowVisible(win));
     }
 
+    getPreviewWindows() {
+        return this.getWindowList();
+    }
+
     _windowsChanged() {
         let windows = this.getWindowList();
         this._singleWindowTitle.visible = windows.length === 1;
@@ -747,6 +757,8 @@ class WindowList extends St.Widget {
         });
         this.connect('destroy', this._onDestroy.bind(this));
 
+        this._previews = new WindowPreviews(settings);
+
         this._perMonitor = perMonitor;
         this._monitor = monitor;
 
@@ -797,6 +809,25 @@ class WindowList extends St.Widget {
 
         this._menuManager = new PopupMenu.PopupMenuManager(this);
         this._menuManager.addMenu(this._workspaceIndicator.menu);
+
+        // Right-click on empty bar space: buttons stop their own right clicks,
+        // so only presses on the list's background get here.
+        this._barMenu = new PopupMenu.PopupMenu(
+            Main.layoutManager.dummyCursor, 0.5, St.Side.BOTTOM);
+        this._barMenu.addAction(_('Window List Plus Settings'), () => {
+            Extension.lookupByURL(import.meta.url).openPreferences();
+        });
+        this._barMenu.actor.hide();
+        Main.uiGroup.add_child(this._barMenu.actor);
+        this._menuManager.addMenu(this._barMenu);
+        this._windowList.connect('button-press-event', (actor, event) => {
+            if (event.get_button() !== Clutter.BUTTON_SECONDARY)
+                return Clutter.EVENT_PROPAGATE;
+            const [x, y] = event.get_coords();
+            Main.layoutManager.setDummyCursorGeometry(x, y, 0, 0);
+            this._barMenu.open(BoxPointer.PopupAnimation.FULL);
+            return Clutter.EVENT_STOP;
+        });
 
         Main.layoutManager.addChrome(this, {
             affectsStruts: true,
@@ -893,9 +924,20 @@ class WindowList extends St.Widget {
         children[newActive].activate();
     }
 
-    _trackReorder(button) {
-        button._draggable.connect('drag-begin',
-            () => DND.addDragMonitor(this._reorderMonitor));
+    _setupButton(button) {
+        button._previews = this._previews;
+        button.connect('notify::hover',
+            () => this._previews.buttonHoverChanged(button));
+        button.connect('button-press-event', () => {
+            this._previews.hide();
+            return Clutter.EVENT_PROPAGATE;
+        });
+        button.connect('destroy', () => this._previews.forgetButton(button));
+
+        button._draggable.connect('drag-begin', () => {
+            this._previews.hide();
+            DND.addDragMonitor(this._reorderMonitor);
+        });
         button._draggable.connect('drag-end',
             () => DND.removeDragMonitor(this._reorderMonitor));
     }
@@ -1029,7 +1071,7 @@ class WindowList extends St.Widget {
         this._settings.bind('display-all-workspaces',
             button, 'ignore-workspace', Gio.SettingsBindFlags.GET);
         this._windowList.add_child(button);
-        this._trackReorder(button);
+        this._setupButton(button);
     }
 
     _removeApp(app) {
@@ -1057,7 +1099,7 @@ class WindowList extends St.Widget {
         this._settings.bind('display-all-workspaces',
             button, 'ignore-workspace', Gio.SettingsBindFlags.GET);
         this._windowList.add_child(button);
-        this._trackReorder(button);
+        this._setupButton(button);
     }
 
     _removeWindow(win) {
@@ -1137,6 +1179,9 @@ class WindowList extends St.Widget {
 
         this._stopMonitoringDrag();
         DND.removeDragMonitor(this._reorderMonitor);
+
+        this._previews.destroy();
+        this._barMenu.destroy();
 
         this._settings.disconnectObject();
         this._settings = null;
@@ -1221,6 +1266,10 @@ class Tooltip extends St.Label {
     }
 
     open() {
+        // The preview popup shows the full title already
+        if (this._widget._previews?.enabled)
+            return;
+
         const buttonTitleWidget = this._widget.label_actor;
         const [, , preferredTitleWidth] = buttonTitleWidget.get_preferred_size();
         const maxTitleWidth = buttonTitleWidget.allocation.get_width();

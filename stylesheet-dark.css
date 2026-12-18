@@ -106,6 +106,35 @@
   background-color: #d4d4d4;
 }
 
+/* Window previews (Window List Plus) */
+.window-list-preview {
+  background-color: rgba(30, 30, 30, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 6px;
+  spacing: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.window-list-preview-item {
+  border-radius: 8px;
+  padding: 6px;
+  transition-duration: 100ms;
+}
+
+.window-list-preview-item:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.window-list-preview-box {
+  spacing: 6px;
+}
+
+.window-list-preview-title {
+  color: #fff;
+  font-size: 10pt;
+}
+
 .notification {
   font-weight: normal;
 }

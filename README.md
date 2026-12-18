@@ -7,14 +7,28 @@ It is a fork of the Window List extension from [gnome-shell-extensions](https://
 ## What it adds
 
 - **Drag to reorder.** Press a window button, hold, and drag it left or right; the other buttons move aside as you go. Drop it anywhere on the bar. A quick click still activates or minimizes the window as before.
-- **Taller bar.** 56 px by default instead of about 45, with bigger icons to match. Change it in the extension's preferences (*Bar height*, 32 to 96 px).
+- **Taller bar.** 56 px by default instead of about 45, with bigger icons to match.
+- **Live window previews.** Rest the pointer on a button for half a second and a live preview of the window appears above it (a playing video keeps playing in it). Slide along the bar and the preview follows at once. Click a preview to bring that window forward. A button that groups several windows shows them side by side.
+- **Settings from the bar.** Right-click an empty part of the bar and choose *Window List Plus Settings*.
 
 Everything else (window grouping, all monitors, all workspaces, workspace switcher, right-click menus) works as in the original.
+
+## Settings
+
+| Setting | Default |
+|---|---|
+| Bar height | 56 px (32 to 96) |
+| Show window previews | on |
+| Preview delay | 500 ms (0 to 2000) |
+| Preview size | 240 px wide (120 to 480) |
+
+Plus the original options: window grouping, show on all monitors, show windows from all workspaces.
 
 Known limits:
 
 - The custom order lives in memory: it is lost when GNOME Shell restarts, or when the bar is rebuilt (changing the height, the monitor layout or grouping).
 - Buttons are reordered within one monitor's bar; dragging a button to another monitor's bar does nothing.
+- A minimized window's preview shows its last image: Linux stops drawing minimized windows.
 
 ## Requirements
 

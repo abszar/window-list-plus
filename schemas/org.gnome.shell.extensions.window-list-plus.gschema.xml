@@ -46,5 +46,28 @@ SPDX-License-Identifier: GPL-2.0-or-later
         Icons are sized to match.
       </description>
     </key>
+    <key name="show-previews" type="b">
+      <default>true</default>
+      <summary>Show window previews</summary>
+      <description>
+        Show a live preview of the window above a button when hovering it.
+      </description>
+    </key>
+    <key name="preview-delay" type="i">
+      <range min="0" max="2000"/>
+      <default>500</default>
+      <summary>Preview delay</summary>
+      <description>
+        How long to hover a button, in milliseconds, before its preview appears.
+      </description>
+    </key>
+    <key name="preview-size" type="i">
+      <range min="120" max="480"/>
+      <default>240</default>
+      <summary>Preview size</summary>
+      <description>
+        Largest width of a window preview, in logical pixels.
+      </description>
+    </key>
   </schema>
 </schemalist>

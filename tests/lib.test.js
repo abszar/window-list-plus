@@ -1,6 +1,6 @@
 // Run with: gjs -m tests/lib.test.js
 import System from 'system';
-import {reorderIndex, iconSizeFor} from '../lib.js';
+import {reorderIndex, iconSizeFor, previewSize, popupX} from '../lib.js';
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -48,6 +48,28 @@ check('alone in the list nothing moves',
 check('icon size at the upstream height', iconSizeFor(45), 26);
 check('icon size at the default height', iconSizeFor(56), 32);
 check('icon size never below 16', iconSizeFor(20), 16);
+
+// previewSize(frameWidth, frameHeight, maxWidth, maxHeight) -> [width, height, scale]
+check('landscape window fills the width',
+    previewSize(1920, 1080, 240, 180), [240, 135, 0.125]);
+check('portrait window is limited by the height',
+    previewSize(1000, 2000, 240, 180), [90, 180, 0.09]);
+check('small window is never enlarged',
+    previewSize(200, 100, 240, 180), [200, 100, 1]);
+check('empty window gives an empty preview',
+    previewSize(0, 0, 240, 180), [0, 0, 0]);
+
+// popupX(anchorX, anchorWidth, popupWidth, monitorX, monitorWidth)
+check('popup is centered over its button',
+    popupX(1000, 200, 300, 0, 3000), 950);
+check('popup stays inside the monitor on the left',
+    popupX(10, 100, 300, 0, 3000), 0);
+check('popup stays inside the monitor on the right',
+    popupX(2900, 100, 300, 0, 3000), 2700);
+check('popup respects a monitor that does not start at 0',
+    popupX(3010, 100, 300, 3000, 2000), 3000);
+check('popup wider than the monitor starts at its left edge',
+    popupX(3010, 100, 2500, 3000, 2000), 3000);
 
 if (failures > 0) {
     print(`${failures} failure(s)`);

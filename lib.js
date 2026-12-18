@@ -42,3 +42,37 @@ export function reorderIndex(children, sourceIndex, x) {
 export function iconSizeFor(panelHeight) {
     return Math.max(16, Math.round(panelHeight * 0.57));
 }
+
+/**
+ * Size of a window preview that fits a box without distorting the window.
+ * Small windows keep their real size.
+ *
+ * @param {number} frameWidth - window width
+ * @param {number} frameHeight - window height
+ * @param {number} maxWidth - box width
+ * @param {number} maxHeight - box height
+ * @returns {number[]} [width, height, scale]
+ */
+export function previewSize(frameWidth, frameHeight, maxWidth, maxHeight) {
+    if (frameWidth <= 0 || frameHeight <= 0)
+        return [0, 0, 0];
+
+    const scale = Math.min(maxWidth / frameWidth, maxHeight / frameHeight, 1);
+    return [Math.round(frameWidth * scale), Math.round(frameHeight * scale), scale];
+}
+
+/**
+ * Horizontal position of a popup centered over its anchor, kept on the monitor.
+ *
+ * @param {number} anchorX - anchor left edge
+ * @param {number} anchorWidth - anchor width
+ * @param {number} popupWidth - popup width
+ * @param {number} monitorX - monitor left edge
+ * @param {number} monitorWidth - monitor width
+ * @returns {number} popup left edge
+ */
+export function popupX(anchorX, anchorWidth, popupWidth, monitorX, monitorWidth) {
+    const centered = Math.round(anchorX + (anchorWidth - popupWidth) / 2);
+    const max = monitorX + monitorWidth - popupWidth;
+    return Math.max(monitorX, Math.min(centered, max));
+}

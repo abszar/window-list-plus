@@ -88,6 +88,38 @@ class WindowListPrefsWidget extends Adw.PreferencesPage {
         this._settings.bind('panel-height',
             heightRow, 'value', Gio.SettingsBindFlags.DEFAULT);
         miscGroup.add(heightRow);
+
+        const previewGroup = new Adw.PreferencesGroup({
+            title: _('Window Previews'),
+        });
+        this.add(previewGroup);
+
+        const previewRow = new Adw.SwitchRow({
+            title: _('Show window previews'),
+            subtitle: _('Live preview of a window when hovering its button'),
+        });
+        this._settings.bind('show-previews',
+            previewRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        previewGroup.add(previewRow);
+
+        const delayRow = Adw.SpinRow.new_with_range(0, 2000, 50);
+        delayRow.title = _('Preview delay');
+        delayRow.subtitle = _('Milliseconds of hovering before the preview appears');
+        this._settings.bind('preview-delay',
+            delayRow, 'value', Gio.SettingsBindFlags.DEFAULT);
+        previewGroup.add(delayRow);
+
+        const sizeRow = Adw.SpinRow.new_with_range(120, 480, 20);
+        sizeRow.title = _('Preview size');
+        sizeRow.subtitle = _('Largest preview width, in pixels');
+        this._settings.bind('preview-size',
+            sizeRow, 'value', Gio.SettingsBindFlags.DEFAULT);
+        previewGroup.add(sizeRow);
+
+        for (const row of [delayRow, sizeRow]) {
+            this._settings.bind('show-previews',
+                row, 'sensitive', Gio.SettingsBindFlags.GET);
+        }
     }
 }
 
