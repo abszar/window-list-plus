@@ -11,7 +11,7 @@ It is a fork of the Window List extension from [gnome-shell-extensions](https://
 - **Taller bar.** 56 px by default instead of about 45, with bigger icons to match.
 - **Live window previews.** Rest the pointer on a button for half a second and a live preview of the window appears above it (a playing video keeps playing in it). Slide along the bar and the preview follows at once. Click a preview to bring that window forward. A button that groups several windows shows them side by side.
 - **Move and Resize from the bar.** Right-click a window button and choose *Move*: the pointer jumps to the window and the window follows it until you click. The arrow keys move it too, Enter drops it, Escape puts it back. *Resize* works the same way. A window that is mostly off the screens is first brought to the middle of the screen you are on, so you can always reach it.
-- **Drop files into any window.** Drag a file over a window button and hold it there for half a second: that window comes to the front so you can drop the file into it. This is an upstream feature, made to work even when a click-through overlay window covers the screen.
+- **Drop files into any window.** Drag a file over a window button and hold it there for half a second: that window comes to the front so you can drop the file into it. Upstream only handles drags from apps that tell GNOME Shell about them (GTK apps); this works from any app (Chrome, Electron apps…), even when a click-through overlay window covers the screen.
 - **Settings from the bar.** Right-click an empty part of the bar and choose *Window List Plus Settings*.
 
 Everything else (window grouping, all monitors, all workspaces, workspace switcher, right-click menus) works as in the original.

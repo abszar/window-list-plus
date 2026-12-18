@@ -19,6 +19,7 @@ import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/ex
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PointerWatcher from 'resource:///org/gnome/shell/ui/pointerWatcher.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {WorkspaceIndicator} from './workspaceIndicator.js';
@@ -28,6 +29,7 @@ import {WindowPreviews} from './preview.js';
 // Set from the panel-height setting before the window lists are built.
 let iconSize = iconSizeFor(56);
 const DND_ACTIVATE_TIMEOUT = 500;
+const DRAG_POLL_INTERVAL = 100; // ms, only while the pointer moves
 
 const TOOLTIP_OFFSET = 6;
 const TOOLTIP_ANIMATION_TIME = 150;
@@ -955,6 +957,19 @@ class WindowList extends St.Widget {
         this._dndTimeoutId = 0;
         this._dndWindow = null;
 
+        // Many apps (Chrome, Electron apps…) never tell GNOME Shell about a
+        // file drag, so also watch the pointer: the left button held over a
+        // window button, without the shell having seen the press, is a drag
+        // coming from an app.
+        this._wmGrab = false;
+        global.display.connectObject(
+            'grab-op-begin', () => (this._wmGrab = true),
+            'grab-op-end', () => (this._wmGrab = false),
+            this);
+        this._pollingDrag = false;
+        this._pointerWatch = PointerWatcher.getPointerWatcher().addWatch(
+            DRAG_POLL_INTERVAL, (x, y) => this._onPointerMoved(x, y));
+
         this._settings = settings;
         this._applyOrderId = 0;
         this._settings.connectObject(
@@ -1255,6 +1270,37 @@ class WindowList extends St.Widget {
         return button?.metaWindow ?? button?.getPreviewWindows()[0] ?? null;
     }
 
+    _onPointerMoved(x, y) {
+        const button = this._appDragButtonAt(x, y);
+        if (button) {
+            this._pollingDrag = true;
+            this._onDragMotion({x, y});
+        } else if (this._pollingDrag) {
+            this._pollingDrag = false;
+            this._removeActivateTimeout();
+        }
+    }
+
+    _appDragButtonAt(x, y) {
+        if (Main.overview.visible || Main.modalCount > 0 || this._wmGrab)
+            return null;
+
+        const [ok, lx, ly] = this._windowList.transform_stage_point(x, y);
+        if (!ok || lx < 0 || ly < 0 ||
+            lx >= this._windowList.width || ly >= this._windowList.height)
+            return null;
+
+        const [, , mods] = global.get_pointer();
+        if (!(mods & Clutter.ModifierType.BUTTON1_MASK))
+            return null;
+
+        // A press the shell saw is a click on the bar itself, not a drag
+        const button = this._buttonAt(x, y);
+        if (!button || button.hover || button.pressed)
+            return null;
+        return button;
+    }
+
     _onDragMotion(dragEvent) {
         const button = Main.overview.visible ? null : this._buttonAt(dragEvent.x, dragEvent.y);
         const hoveredWindow = this._windowForDrop(button);
@@ -1286,8 +1332,10 @@ class WindowList extends St.Widget {
         const [x, y] = global.get_pointer();
         const window = this._windowForDrop(this._buttonAt(x, y));
 
+        // No input reaches the shell during an app's drag, so get a fresh
+        // timestamp: a stale one makes the window manager refuse the focus.
         if (this._dndWindow && window === this._dndWindow)
-            this._dndWindow.activate(global.get_current_time());
+            Main.activateWindow(this._dndWindow, global.display.get_current_time_roundtrip());
         this._dndWindow = null;
         this._dndTimeoutId = 0;
 
@@ -1307,6 +1355,7 @@ class WindowList extends St.Widget {
 
         this._previews.destroy();
         this._barMenu.destroy();
+        this._pointerWatch.remove();
 
         if (this._applyOrderId)
             GLib.source_remove(this._applyOrderId);
