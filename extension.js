@@ -1237,16 +1237,33 @@ class WindowList extends St.Widget {
         this._removeActivateTimeout();
     }
 
+    // Dragging a file over a button raises its window after a moment, so the
+    // file can be dropped into it. Buttons are found by geometry rather than
+    // by picking: a click-through overlay window above the bar wins the pick.
+
+    _buttonAt(x, y) {
+        return this._windowList.get_children().find(c => {
+            if (!c.visible)
+                return false;
+            const [ok, lx, ly] = c.transform_stage_point(x, y);
+            return ok && lx >= 0 && ly >= 0 && lx < c.width && ly < c.height;
+        }) ?? null;
+    }
+
+    _windowForDrop(button) {
+        // A button grouping several windows raises the most recently used one
+        return button?.metaWindow ?? button?.getPreviewWindows()[0] ?? null;
+    }
+
     _onDragMotion(dragEvent) {
-        if (Main.overview.visible ||
-            !this.contains(dragEvent.targetActor)) {
+        const button = Main.overview.visible ? null : this._buttonAt(dragEvent.x, dragEvent.y);
+        const hoveredWindow = this._windowForDrop(button);
+        if (!hoveredWindow) {
             this._removeActivateTimeout();
             return DND.DragMotionResult.CONTINUE;
         }
 
-        let hoveredWindow = dragEvent.targetActor.metaWindow;
-        if (!hoveredWindow ||
-            this._dndWindow === hoveredWindow)
+        if (this._dndWindow === hoveredWindow)
             return DND.DragMotionResult.CONTINUE;
 
         this._removeActivateTimeout();
@@ -1266,10 +1283,10 @@ class WindowList extends St.Widget {
     }
 
     _activateWindow() {
-        let [x, y] = global.get_pointer();
-        let pickedActor = global.stage.get_actor_at_pos(Clutter.PickMode.ALL, x, y);
+        const [x, y] = global.get_pointer();
+        const window = this._windowForDrop(this._buttonAt(x, y));
 
-        if (this._dndWindow && this.contains(pickedActor))
+        if (this._dndWindow && window === this._dndWindow)
             this._dndWindow.activate(global.get_current_time());
         this._dndWindow = null;
         this._dndTimeoutId = 0;
