@@ -169,3 +169,139 @@ export function centerIn(width, height, area) {
         area.y + Math.max(0, Math.round((area.height - height) / 2)),
     ];
 }
+
+/**
+ * Sizes of the clock for a bar height. The clock is a tile as tall as the
+ * workspace thumbnails; the date gets its own line when the bar is tall enough.
+ *
+ * @param {number} barHeight - bar height in pixels
+ * @param {boolean} showDate - whether the date is wanted
+ * @returns {{margin: number, radius: number, stroke: number, padding: number,
+ *   timeSize: number, smallSize: number, gap: number, twoLines: boolean}}
+ *   margin: space above and below the tile; stroke: width of the seconds
+ *   trace; padding: space left and right of the text; timeSize and smallSize:
+ *   font sizes; gap: space between the two lines
+ */
+export function clockMetrics(barHeight, showDate) {
+    const twoLines = showDate && barHeight >= 48;
+    const timeSize = Math.round(barHeight * (twoLines ? 0.39 : 0.43));
+
+    return {
+        margin: Math.max(2, Math.round(barHeight * 0.09)),
+        radius: Math.max(3, Math.round(barHeight * 0.09)),
+        stroke: Math.max(1, Math.round(barHeight / 28)),
+        padding: Math.round(barHeight * 0.2),
+        timeSize,
+        smallSize: Math.round(twoLines ? barHeight * 0.23 : timeSize * 0.6),
+        gap: Math.round(barHeight * 0.09),
+        twoLines,
+    };
+}
+
+/**
+ * Texts of the clock for a time of day.
+ *
+ * @param {number} hour - 0 to 23
+ * @param {number} minute - 0 to 59
+ * @param {number} second - 0 to 59
+ * @param {boolean} twelveHour - 12-hour clock with AM/PM instead of 24-hour
+ * @returns {{time: string, seconds: string, period: string}} period is ''
+ *   on a 24-hour clock
+ */
+export function clockTexts(hour, minute, second, twelveHour) {
+    const two = n => String(n).padStart(2, '0');
+    const shown = twelveHour ? hour % 12 || 12 : two(hour);
+
+    let period = '';
+    if (twelveHour)
+        period = hour < 12 ? 'AM' : 'PM';
+
+    return {time: `${shown}:${two(minute)}`, seconds: two(second), period};
+}
+
+/**
+ * Time to wait so that the next clock tick falls on a whole second.
+ *
+ * @param {number} microsecond - microseconds elapsed in the current second
+ * @returns {number} milliseconds, at least 1
+ */
+export function msToNextSecond(microsecond) {
+    return Math.max(1, Math.ceil((1000000 - microsecond) / 1000));
+}
+
+/**
+ * Part of the clock's outline that is lit, as fractions of the outline.
+ *
+ * The outline is drawn from its start as the minute goes by: a sweep of 0.5
+ * lights the first half. Above 1 the lit part empties from its start, which
+ * animates the wipe at the end of a minute: 1 is the full outline, 2 nothing.
+ *
+ * @param {number} sweep - 0 to 2
+ * @returns {number[]} [from, to], both 0 to 1
+ */
+export function traceRange(sweep) {
+    const s = Math.max(0, Math.min(sweep, 2));
+    return s <= 1 ? [0, s] : [s - 1, 1];
+}
+
+/**
+ * Pieces of a rounded rectangle's outline between two fractions of its length,
+ * going clockwise from the middle of the top edge. A quarter of the way is the
+ * middle of the right edge and half way the middle of the bottom edge, where
+ * the hand of a watch would point.
+ *
+ * @param {number} width - rectangle width
+ * @param {number} height - rectangle height
+ * @param {number} radius - corner radius
+ * @param {number} from - start of the part, 0 to 1
+ * @param {number} to - end of the part, 0 to 1
+ * @returns {object[]} lines {x1, y1, x2, y2} and corner arcs
+ *   {cx, cy, r, a1, a2} (angles in radians, clockwise, 0 pointing right)
+ */
+export function traceSegments(width, height, radius, from, to) {
+    const r = Math.max(0, Math.min(radius, width / 2, height / 2));
+    const quarter = Math.PI / 2;
+    const [w, h] = [width, height];
+    const parts = [
+        {x1: w / 2, y1: 0, x2: w - r, y2: 0},
+        {cx: w - r, cy: r, a: -quarter},
+        {x1: w, y1: r, x2: w, y2: h - r},
+        {cx: w - r, cy: h - r, a: 0},
+        {x1: w - r, y1: h, x2: r, y2: h},
+        {cx: r, cy: h - r, a: quarter},
+        {x1: 0, y1: h - r, x2: 0, y2: r},
+        {cx: r, cy: r, a: 2 * quarter},
+        {x1: r, y1: 0, x2: w / 2, y2: 0},
+    ];
+    const lengths = parts.map(p =>
+        'cx' in p ? r * quarter : Math.abs(p.x2 - p.x1) + Math.abs(p.y2 - p.y1));
+    const total = lengths.reduce((sum, length) => sum + length, 0);
+    const clamp = t => Math.max(0, Math.min(t, 1)) * total;
+    const [start, end] = [clamp(from), clamp(to)];
+
+    const segments = [];
+    let position = 0;
+    parts.forEach((p, i) => {
+        const length = lengths[i];
+        const a = Math.max(start, position);
+        const b = Math.min(end, position + length);
+        position += length;
+        if (length <= 0 || b <= a)
+            return;
+
+        const t1 = (a - (position - length)) / length;
+        const t2 = (b - (position - length)) / length;
+        if ('cx' in p) {
+            segments.push({
+                cx: p.cx, cy: p.cy, r,
+                a1: p.a + t1 * quarter, a2: p.a + t2 * quarter,
+            });
+        } else {
+            segments.push({
+                x1: p.x1 + (p.x2 - p.x1) * t1, y1: p.y1 + (p.y2 - p.y1) * t1,
+                x2: p.x1 + (p.x2 - p.x1) * t2, y2: p.y1 + (p.y2 - p.y1) * t2,
+            });
+        }
+    });
+    return segments;
+}

@@ -69,3 +69,11 @@
 .window-list-window-preview.active {
   background-color: #f6f5f4;
 }
+
+/* clock */
+.window-list-clock {
+  color: #2e3436;
+  -clock-dim-color: #5e6466;
+  -clock-fill-color: #eee;
+  -clock-trace-color: #a9abac;
+}

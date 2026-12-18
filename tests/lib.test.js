@@ -1,6 +1,9 @@
 // Run with: gjs -m tests/lib.test.js
 import System from 'system';
-import {reorderIndex, iconSizeFor, previewSize, popupX, orderKey, orderByMemory, visibleFraction, centerIn} from '../lib.js';
+import {
+    reorderIndex, iconSizeFor, previewSize, popupX, orderKey, orderByMemory, visibleFraction, centerIn,
+    clockMetrics, clockTexts, msToNextSecond, traceRange, traceSegments,
+} from '../lib.js';
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -113,6 +116,84 @@ check('window centered in the work area',
     centerIn(400, 300, {x: 1000, y: 40, width: 1000, height: 760}), [1300, 270]);
 check('window larger than the area starts at its corner',
     centerIn(1200, 900, {x: 1000, y: 40, width: 1000, height: 760}), [1000, 40]);
+
+// clockMetrics(barHeight, showDate): sizes of the clock
+check('clock at the default height: time over date',
+    clockMetrics(56, true),
+    {margin: 5, radius: 5, stroke: 2, padding: 11, timeSize: 22, smallSize: 13, gap: 5, twoLines: true});
+check('clock without the date gets a bigger time',
+    clockMetrics(56, false),
+    {margin: 5, radius: 5, stroke: 2, padding: 11, timeSize: 24, smallSize: 14, gap: 5, twoLines: false});
+check('a low bar has no room for the date', clockMetrics(40, true).twoLines, false);
+check('the date comes back from 48 px', clockMetrics(48, true).twoLines, true);
+check('clock on the lowest bar',
+    clockMetrics(32, true),
+    {margin: 3, radius: 3, stroke: 1, padding: 6, timeSize: 14, smallSize: 8, gap: 3, twoLines: false});
+check('clock on the tallest bar',
+    clockMetrics(96, true),
+    {margin: 9, radius: 9, stroke: 3, padding: 19, timeSize: 37, smallSize: 22, gap: 9, twoLines: true});
+
+// clockTexts(hour, minute, second, twelveHour)
+check('24-hour time is zero-padded',
+    clockTexts(9, 5, 7, false), {time: '09:05', seconds: '07', period: ''});
+check('24-hour evening', clockTexts(21, 47, 32, false), {time: '21:47', seconds: '32', period: ''});
+check('24-hour midnight', clockTexts(0, 0, 0, false), {time: '00:00', seconds: '00', period: ''});
+check('12-hour evening', clockTexts(21, 47, 32, true), {time: '9:47', seconds: '32', period: 'PM'});
+check('12-hour morning has no leading zero', clockTexts(9, 5, 7, true), {time: '9:05', seconds: '07', period: 'AM'});
+check('12-hour midnight is 12 AM', clockTexts(0, 30, 0, true), {time: '12:30', seconds: '00', period: 'AM'});
+check('12-hour noon is 12 PM', clockTexts(12, 0, 59, true), {time: '12:00', seconds: '59', period: 'PM'});
+
+// msToNextSecond(microsecond)
+check('a full second to wait at the start of a second', msToNextSecond(0), 1000);
+check('half a second left', msToNextSecond(500000), 500);
+check('part of a millisecond is rounded up, never early', msToNextSecond(999600), 1);
+check('just after the second', msToNextSecond(250), 1000);
+
+// traceRange(sweep) -> [from, to]
+check('nothing lit when the minute starts', traceRange(0), [0, 0]);
+check('half the outline after 30 seconds', traceRange(30 / 60), [0, 0.5]);
+check('the full outline', traceRange(1), [0, 1]);
+check('the wipe empties the outline from its start', traceRange(1.25), [0.25, 1]);
+check('the wipe ends with nothing lit', traceRange(2), [1, 1]);
+check('sweep is kept between 0 and 2', [traceRange(-1), traceRange(3)], [[0, 0], [1, 1]]);
+
+// traceSegments(width, height, radius, from, to): outline of a 100 x 40 tile
+const rounded = segments => segments.map(s =>
+    Object.fromEntries(Object.entries(s).map(([k, v]) => [k, Math.round(v * 1000) / 1000])));
+const endOf = segments => {
+    const s = segments.at(-1);
+    return 'cx' in s
+        ? [Math.round(s.cx + s.r * Math.cos(s.a2)), Math.round(s.cy + s.r * Math.sin(s.a2))]
+        : [Math.round(s.x2), Math.round(s.y2)];
+};
+check('nothing to draw for an empty part', traceSegments(100, 40, 0, 0.2, 0.2), []);
+check('the first seconds run right along the top edge',
+    traceSegments(100, 40, 0, 0, 0.1), [{x1: 50, y1: 0, x2: 78, y2: 0}]);
+check('15 seconds end at the middle of the right edge',
+    traceSegments(100, 40, 0, 0, 0.25),
+    [{x1: 50, y1: 0, x2: 100, y2: 0}, {x1: 100, y1: 0, x2: 100, y2: 20}]);
+check('30 seconds end at the middle of the bottom edge', endOf(traceSegments(100, 40, 0, 0, 0.5)), [50, 40]);
+check('45 seconds end at the middle of the left edge', endOf(traceSegments(100, 40, 0, 0, 0.75)), [0, 20]);
+check('60 seconds are back at the middle of the top edge', endOf(traceSegments(100, 40, 0, 0, 1)), [50, 0]);
+check('the quarters hold with rounded corners',
+    [0.25, 0.5, 0.75, 1].map(t => endOf(traceSegments(100, 40, 8, 0, t))),
+    [[100, 20], [50, 40], [0, 20], [50, 0]]);
+check('a full outline has five lines and four corners',
+    traceSegments(100, 40, 8, 0, 1).map(s => 'cx' in s ? 'arc' : 'line').join(' '),
+    'line arc line arc line arc line arc line');
+check('corners turn clockwise, a quarter each',
+    rounded(traceSegments(100, 40, 8, 0, 1).filter(s => 'cx' in s)),
+    [
+        {cx: 92, cy: 8, r: 8, a1: -1.571, a2: 0},
+        {cx: 92, cy: 32, r: 8, a1: 0, a2: 1.571},
+        {cx: 8, cy: 32, r: 8, a1: 1.571, a2: 3.142},
+        {cx: 8, cy: 8, r: 8, a1: 3.142, a2: 4.712},
+    ]);
+check('a part can start anywhere (the wipe)',
+    traceSegments(100, 40, 0, 0.75, 1),
+    [{x1: 0, y1: 20, x2: 0, y2: 0}, {x1: 0, y1: 0, x2: 50, y2: 0}]);
+check('a radius too big for the tile is reduced',
+    traceSegments(100, 40, 50, 0, 1).find(s => 'cx' in s).r, 20);
 
 if (failures > 0) {
     print(`${failures} failure(s)`);

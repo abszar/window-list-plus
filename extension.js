@@ -22,6 +22,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PointerWatcher from 'resource:///org/gnome/shell/ui/pointerWatcher.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
+import {Clock} from './clock.js';
 import {WorkspaceIndicator} from './workspaceIndicator.js';
 import {centerIn, iconSizeFor, orderByMemory, orderKey, reorderIndex, visibleFraction} from './lib.js';
 import {WindowPreviews} from './preview.js';
@@ -852,6 +853,11 @@ class WindowList extends St.Widget {
         this._workspaceIndicator = new WorkspaceIndicator();
         indicatorsBox.add_child(this._workspaceIndicator.container);
 
+        // The clock ends the bar, right of the workspaces. It takes no
+        // clicks, so a right-click on it opens the bar's menu.
+        this._clock = new Clock(settings);
+        indicatorsBox.add_child(this._clock);
+
         this._mutterSettings = new Gio.Settings({schema_id: 'org.gnome.mutter'});
         this._mutterSettings.connectObject(
             'changed::workspaces-only-on-primary',
@@ -1344,6 +1350,7 @@ class WindowList extends St.Widget {
 
     _onDestroy() {
         this._workspaceIndicator.destroy();
+        this._clock.destroy();
 
         Main.ctrlAltTabManager.removeGroup(this);
 

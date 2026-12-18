@@ -135,6 +135,14 @@
   font-size: 10pt;
 }
 
+/* Clock (Window List Plus): drawn by clock.js with these colors */
+.window-list-clock {
+  color: #fff;                  /* the time, and the newest seconds of the line */
+  -clock-dim-color: #a6a6a6;    /* the date and the seconds digits */
+  -clock-fill-color: #1d1d1d;   /* the tile */
+  -clock-trace-color: #6e6e6e;  /* the line of the seconds */
+}
+
 .notification {
   font-weight: normal;
 }

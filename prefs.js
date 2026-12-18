@@ -120,6 +120,40 @@ class WindowListPrefsWidget extends Adw.PreferencesPage {
             this._settings.bind('show-previews',
                 row, 'sensitive', Gio.SettingsBindFlags.GET);
         }
+
+        const clockGroup = new Adw.PreferencesGroup({
+            title: _('Clock'),
+        });
+        this.add(clockGroup);
+
+        const clockRow = new Adw.SwitchRow({
+            title: _('Show the clock'),
+            subtitle: _('At the right end of the bar; a line runs around it once per minute'),
+        });
+        this._settings.bind('show-clock',
+            clockRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        clockGroup.add(clockRow);
+
+        const dateRow = new Adw.SwitchRow({
+            title: _('Show the date'),
+            subtitle: _('Under the time, on a bar of 48 pixels or more'),
+        });
+        this._settings.bind('clock-show-date',
+            dateRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        clockGroup.add(dateRow);
+
+        const secondsRow = new Adw.SwitchRow({
+            title: _('Show the seconds as digits'),
+            subtitle: _('Small, next to the time'),
+        });
+        this._settings.bind('clock-show-seconds',
+            secondsRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        clockGroup.add(secondsRow);
+
+        for (const row of [dateRow, secondsRow]) {
+            this._settings.bind('show-clock',
+                row, 'sensitive', Gio.SettingsBindFlags.GET);
+        }
     }
 }
 

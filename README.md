@@ -12,6 +12,7 @@ It is a fork of the Window List extension from [gnome-shell-extensions](https://
 - **Live window previews.** Rest the pointer on a button for half a second and a live preview of the window appears above it (a playing video keeps playing in it). Slide along the bar and the preview follows at once. Click a preview to bring that window forward. A button that groups several windows shows them side by side.
 - **Move and Resize from the bar.** Right-click a window button and choose *Move*: the pointer jumps to the window and the window follows it until you click. The arrow keys move it too, Enter drops it, Escape puts it back. *Resize* works the same way. A window that is mostly off the screens is first brought to the middle of the screen you are on, so you can always reach it.
 - **Drop files into any window.** Drag a file over a window button and hold it there for half a second: that window comes to the front so you can drop the file into it. Upstream only handles drags from apps that tell GNOME Shell about them (GTK apps); this works from any app (Chrome, Electron apps…), even when a click-through overlay window covers the screen.
+- **Clock with a seconds line.** At the right end of the bar: the time in bold, the date under it. The seconds are a line that runs around the clock like the hand of a watch, one lap per minute: it starts at the middle of the top edge, is at the middle of the right edge after 15 seconds, of the bottom edge after 30 and of the left edge after 45. When the minute is over the outline is complete; it empties and a new lap starts. The seconds are also there as small digits next to the time. It follows GNOME's 12/24-hour setting.
 - **Settings from the bar.** Right-click an empty part of the bar and choose *Window List Plus Settings*.
 
 Everything else (window grouping, all monitors, all workspaces, workspace switcher, right-click menus) works as in the original.
@@ -24,6 +25,9 @@ Everything else (window grouping, all monitors, all workspaces, workspace switch
 | Show window previews | on |
 | Preview delay | 500 ms (0 to 2000) |
 | Preview size | 240 px wide (120 to 480) |
+| Show the clock | on |
+| Show the date (in the clock) | on (needs a bar of 48 px or more) |
+| Show the seconds as digits (in the clock) | on |
 
 Plus the original options: window grouping, show on all monitors, show windows from all workspaces.
 
