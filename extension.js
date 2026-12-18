@@ -22,7 +22,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {WorkspaceIndicator} from './workspaceIndicator.js';
-import {iconSizeFor, reorderIndex} from './lib.js';
+import {iconSizeFor, orderByMemory, orderKey, reorderIndex} from './lib.js';
 import {WindowPreviews} from './preview.js';
 
 // Set from the panel-height setting before the window lists are built.
@@ -810,8 +810,7 @@ class WindowList extends St.Widget {
         this._menuManager = new PopupMenu.PopupMenuManager(this);
         this._menuManager.addMenu(this._workspaceIndicator.menu);
 
-        // Right-click on empty bar space: buttons stop their own right clicks,
-        // so only presses on the list's background get here.
+        // Right-click on empty bar space opens a menu with the settings.
         this._barMenu = new PopupMenu.PopupMenu(
             Main.layoutManager.dummyCursor, 0.5, St.Side.BOTTOM);
         this._barMenu.addAction(_('Window List Plus Settings'), () => {
@@ -820,8 +819,12 @@ class WindowList extends St.Widget {
         this._barMenu.actor.hide();
         Main.uiGroup.add_child(this._barMenu.actor);
         this._menuManager.addMenu(this._barMenu);
-        this._windowList.connect('button-press-event', (actor, event) => {
+        this.connect('button-press-event', (actor, event) => {
             if (event.get_button() !== Clutter.BUTTON_SECONDARY)
+                return Clutter.EVENT_PROPAGATE;
+            // Only the bar's own background: not a button or the workspace indicator
+            const target = global.stage.get_event_actor(event);
+            if (target !== this && target !== box && target !== this._windowList)
                 return Clutter.EVENT_PROPAGATE;
             const [x, y] = event.get_coords();
             Main.layoutManager.setDummyCursorGeometry(x, y, 0, 0);
@@ -901,8 +904,11 @@ class WindowList extends St.Widget {
         this._dndWindow = null;
 
         this._settings = settings;
-        this._settings.connectObject('changed::grouping-mode',
-            () => this._groupingModeChanged(), this);
+        this._applyOrderId = 0;
+        this._settings.connectObject(
+            'changed::grouping-mode', () => this._groupingModeChanged(),
+            'changed::button-order', () => this._applyOrder(),
+            this);
         this._grouped = undefined;
         this._groupingModeChanged();
     }
@@ -938,8 +944,10 @@ class WindowList extends St.Widget {
             this._previews.hide();
             DND.addDragMonitor(this._reorderMonitor);
         });
-        button._draggable.connect('drag-end',
-            () => DND.removeDragMonitor(this._reorderMonitor));
+        button._draggable.connect('drag-end', () => {
+            DND.removeDragMonitor(this._reorderMonitor);
+            this._saveOrder();
+        });
     }
 
     _onReorderMotion(dragEvent) {
@@ -1049,6 +1057,52 @@ class WindowList extends St.Widget {
             for (let i = 0; i < apps.length; i++)
                 this._addApp(apps[i]);
         }
+
+        this._applyOrder();
+    }
+
+    // Remembered order: saved after each drag, applied whenever buttons
+    // appear, and shared by the bars of all monitors.
+
+    _orderItem(button) {
+        if (button instanceof AppButton)
+            return {app: button.app.get_id(), id: ''};
+
+        const win = button.metaWindow;
+        const app = Shell.WindowTracker.get_default().get_window_app(win);
+        return {
+            app: app?.get_id() ?? win.get_wm_class() ?? '',
+            id: win.get_description() ?? '',
+        };
+    }
+
+    _saveOrder() {
+        const keys = this._windowList.get_children()
+            .map(c => this._orderItem(c))
+            .map(({app, id}) => orderKey(app, id));
+        this._settings.set_strv('button-order', keys);
+    }
+
+    _applyOrder() {
+        const children = this._windowList.get_children();
+        const order = orderByMemory(
+            this._settings.get_strv('button-order'),
+            children.map(c => this._orderItem(c)));
+
+        if (order.every((i, k) => i === k))
+            return;
+        order.forEach((i, k) => this._windowList.set_child_at_index(children[i], k));
+    }
+
+    _queueApplyOrder() {
+        // Wait a moment: a new window's app is not always known when it appears
+        if (this._applyOrderId)
+            GLib.source_remove(this._applyOrderId);
+        this._applyOrderId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+            this._applyOrderId = 0;
+            this._applyOrder();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _updateKeyboardAnchor() {
@@ -1072,6 +1126,7 @@ class WindowList extends St.Widget {
             button, 'ignore-workspace', Gio.SettingsBindFlags.GET);
         this._windowList.add_child(button);
         this._setupButton(button);
+        this._queueApplyOrder();
     }
 
     _removeApp(app) {
@@ -1100,6 +1155,7 @@ class WindowList extends St.Widget {
             button, 'ignore-workspace', Gio.SettingsBindFlags.GET);
         this._windowList.add_child(button);
         this._setupButton(button);
+        this._queueApplyOrder();
     }
 
     _removeWindow(win) {
@@ -1182,6 +1238,10 @@ class WindowList extends St.Widget {
 
         this._previews.destroy();
         this._barMenu.destroy();
+
+        if (this._applyOrderId)
+            GLib.source_remove(this._applyOrderId);
+        this._applyOrderId = 0;
 
         this._settings.disconnectObject();
         this._settings = null;

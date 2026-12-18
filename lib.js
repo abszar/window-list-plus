@@ -76,3 +76,59 @@ export function popupX(anchorX, anchorWidth, popupWidth, monitorX, monitorWidth)
     const max = monitorX + monitorWidth - popupWidth;
     return Math.max(monitorX, Math.min(centered, max));
 }
+
+/**
+ * Key saved for one button of the remembered order.
+ *
+ * @param {string} app - app id, e.g. google-chrome.desktop
+ * @param {string} id - window id ('' for a button that groups an app)
+ * @returns {string} the key
+ */
+export function orderKey(app, id) {
+    return `${app}|${id}`;
+}
+
+/**
+ * Order of the buttons according to the remembered order.
+ *
+ * A remembered key first takes the button with the same window (windows keep
+ * their id across a shell restart), then any button of the same app (new ids
+ * after a new login: windows of an app take that app's slots in turn).
+ * Buttons nobody remembers go last, in their current order.
+ *
+ * @param {string[]} saved - remembered keys, from orderKey()
+ * @param {{app: string, id: string}[]} items - the buttons, in current order
+ * @returns {number[]} indices into items, in the new order
+ */
+export function orderByMemory(saved, items) {
+    const entries = saved.map(key => {
+        const cut = key.lastIndexOf('|');
+        return {app: key.slice(0, cut), id: key.slice(cut + 1)};
+    });
+    const slots = new Array(entries.length).fill(-1);
+    const used = new Set();
+
+    const take = (s, match) => {
+        const i = items.findIndex((item, k) => !used.has(k) && match(item));
+        if (i >= 0) {
+            slots[s] = i;
+            used.add(i);
+        }
+    };
+
+    entries.forEach((e, s) => {
+        if (e.id)
+            take(s, item => item.app === e.app && item.id === e.id);
+    });
+    entries.forEach((e, s) => {
+        if (slots[s] < 0)
+            take(s, item => item.app === e.app);
+    });
+
+    const order = slots.filter(i => i >= 0);
+    items.forEach((_item, i) => {
+        if (!used.has(i))
+            order.push(i);
+    });
+    return order;
+}

@@ -1,6 +1,6 @@
 // Run with: gjs -m tests/lib.test.js
 import System from 'system';
-import {reorderIndex, iconSizeFor, previewSize, popupX} from '../lib.js';
+import {reorderIndex, iconSizeFor, previewSize, popupX, orderKey, orderByMemory} from '../lib.js';
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -70,6 +70,34 @@ check('popup respects a monitor that does not start at 0',
     popupX(3010, 100, 300, 3000, 2000), 3000);
 check('popup wider than the monitor starts at its left edge',
     popupX(3010, 100, 2500, 3000, 2000), 3000);
+
+// orderKey / orderByMemory: remembered button order
+check('order key joins app and window id', orderKey('chrome.desktop', '0x6e00004'), 'chrome.desktop|0x6e00004');
+check('order key of a grouped app button has no window id', orderKey('chrome.desktop', ''), 'chrome.desktop|');
+
+const chromeA = {app: 'chrome', id: '0xA'};
+const chromeB = {app: 'chrome', id: '0xB'};
+const term = {app: 'term', id: '0xT'};
+const files = {app: 'files', id: '0xF'};
+
+check('nothing remembered keeps the current order',
+    orderByMemory([], [chromeA, term]), [0, 1]);
+check('same windows go back to their exact slots (shell restart)',
+    orderByMemory(['term|0xT', 'chrome|0xB', 'chrome|0xA'], [chromeA, chromeB, term]), [2, 1, 0]);
+check('new window ids fall back to the app slots, in current order (new login)',
+    orderByMemory(['term|0x1', 'chrome|0x2', 'files|0x3', 'chrome|0x4'],
+        [{app: 'chrome', id: '0x8'}, {app: 'chrome', id: '0x9'}, {app: 'term', id: '0x7'}, {app: 'files', id: '0x6'}]),
+    [2, 0, 3, 1]);
+check('exact matches win over app matches',
+    orderByMemory(['chrome|0xZ', 'chrome|0xB'], [chromeA, chromeB]), [0, 1]);
+check('windows nobody remembers go last, in current order',
+    orderByMemory(['term|0xT'], [files, chromeA, term]), [2, 0, 1]);
+check('remembered apps that are not open are skipped',
+    orderByMemory(['files|0x1', 'term|0xT', 'chrome|0xA'], [chromeA, term]), [1, 0]);
+check('grouped app buttons match by app',
+    orderByMemory(['term|', 'chrome|'], [{app: 'chrome', id: ''}, {app: 'term', id: ''}]), [1, 0]);
+check('an app id containing the separator still parses',
+    orderByMemory(['a|b|0x1', 'term|0xT'], [term, {app: 'a|b', id: '0x1'}]), [1, 0]);
 
 if (failures > 0) {
     print(`${failures} failure(s)`);

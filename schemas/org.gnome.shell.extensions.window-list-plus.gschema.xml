@@ -69,5 +69,13 @@ SPDX-License-Identifier: GPL-2.0-or-later
         Largest width of a window preview, in logical pixels.
       </description>
     </key>
+    <key name="button-order" type="as">
+      <default>[]</default>
+      <summary>Remembered button order</summary>
+      <description>
+        Order of the window buttons, saved after each drag as "app-id|window-id"
+        entries and restored after a restart.
+      </description>
+    </key>
   </schema>
 </schemalist>
