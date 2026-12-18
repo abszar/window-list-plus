@@ -199,7 +199,7 @@ export class WindowPreviews {
             text: metaWindow.title ?? '',
         });
         title.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-        title.width = Math.max(thumbnail.width, 80);
+        title.width = maxWidth;
         box.add_child(title);
         box.add_child(thumbnail);
 
@@ -213,13 +213,23 @@ export class WindowPreviews {
         const [width, height, scale] =
             previewSize(frame.width, frame.height, maxWidth, maxHeight);
 
+        // Every card has the same box; the window keeps its shape, centered in it
+        const card = new St.Widget({
+            style_class: 'window-list-preview-thumbnail',
+            layout_manager: new Clutter.BinLayout(),
+            width: maxWidth,
+            height: maxHeight,
+        });
+
         // The actor also holds invisible borders and shadows: show the frame only
         const bin = new St.Widget({
             width,
             height,
             clip_to_allocation: true,
             x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
         });
+        card.add_child(bin);
         bin.add_child(new Clutter.Clone({
             source: windowActor,
             x: Math.round((buffer.x - frame.x) * scale),
@@ -227,7 +237,7 @@ export class WindowPreviews {
             width: Math.round(buffer.width * scale),
             height: Math.round(buffer.height * scale),
         }));
-        return bin;
+        return card;
     }
 
     _place(button) {
