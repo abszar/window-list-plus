@@ -225,8 +225,17 @@ class BaseButton extends St.Button {
         });
         Main.uiGroup.add_child(this._tooltip);
 
-        // Drag a button to reorder the list (see WindowList.handleDragOver).
-        this._delegate = this;
+        // Drag a button to reorder the list (see WindowList._onReorderMotion).
+        // A plain object rather than the button itself: popup menus write
+        // sourceActor._delegate.active, which is read-only on buttons.
+        this._delegate = {
+            button: this,
+            getDragActor: () => {
+                const [width, height] = this.allocation.get_size();
+                return new Clutter.Clone({source: this, width, height});
+            },
+            getDragActorSource: () => this,
+        };
         this._draggable = DND.makeDraggable(this, {timeoutThreshold: 200});
         this._draggable.connect('drag-begin', () => {
             this._removeLongPressTimeout();
@@ -236,15 +245,6 @@ class BaseButton extends St.Button {
         this._draggable.connect('drag-end', () => {
             this.opacity = 255;
         });
-    }
-
-    getDragActor() {
-        const [width, height] = this.allocation.get_size();
-        return new Clutter.Clone({source: this, width, height});
-    }
-
-    getDragActorSource() {
-        return this;
     }
 
     get active() {
@@ -770,7 +770,15 @@ class WindowList extends St.Widget {
             this._windowList.layout_manager.spacing = spacing;
         });
         this._windowList.connect('scroll-event', this._onScrollEvent.bind(this));
-        this._windowList._delegate = this;
+
+        // Reordering watches the pointer itself instead of being a DND drop
+        // target: DND finds targets by picking the actor under the pointer,
+        // and a click-through overlay window above the bar (screen-wide
+        // override-redirect windows) wins that pick. On release the clone
+        // snaps back to the button, which is already in its new slot.
+        this._reorderMonitor = {
+            dragMotion: this._onReorderMotion.bind(this),
+        };
 
         let indicatorsBox = new St.BoxLayout({x_align: Clutter.ActorAlign.END});
         box.add_child(indicatorsBox);
@@ -885,13 +893,22 @@ class WindowList extends St.Widget {
         children[newActive].activate();
     }
 
-    _ownsButton(source) {
-        return source instanceof BaseButton &&
-               source.get_parent() === this._windowList;
+    _trackReorder(button) {
+        button._draggable.connect('drag-begin',
+            () => DND.addDragMonitor(this._reorderMonitor));
+        button._draggable.connect('drag-end',
+            () => DND.removeDragMonitor(this._reorderMonitor));
     }
 
-    handleDragOver(source, _dragActor, x, _y, _time) {
-        if (!this._ownsButton(source))
+    _onReorderMotion(dragEvent) {
+        const button = dragEvent.source?.button;
+        if (!button || button.get_parent() !== this._windowList)
+            return DND.DragMotionResult.CONTINUE;
+
+        const [ok, x, y] = this._windowList.transform_stage_point(
+            dragEvent.x, dragEvent.y);
+        const [width, height] = this._windowList.allocation.get_size();
+        if (!ok || x < 0 || y < 0 || x > width || y > height)
             return DND.DragMotionResult.CONTINUE;
 
         const children = this._windowList.get_children();
@@ -899,16 +916,12 @@ class WindowList extends St.Widget {
             center: c.allocation.x1 + c.allocation.get_width() / 2,
             visible: c.visible,
         }));
-        const from = children.indexOf(source);
+        const from = children.indexOf(button);
         const to = reorderIndex(slots, from, x);
         if (to !== from)
-            this._windowList.set_child_at_index(source, to);
+            this._windowList.set_child_at_index(button, to);
 
         return DND.DragMotionResult.MOVE_DROP;
-    }
-
-    acceptDrop(source, _dragActor, _x, _y, _time) {
-        return this._ownsButton(source);
     }
 
     _updatePosition() {
@@ -1016,6 +1029,7 @@ class WindowList extends St.Widget {
         this._settings.bind('display-all-workspaces',
             button, 'ignore-workspace', Gio.SettingsBindFlags.GET);
         this._windowList.add_child(button);
+        this._trackReorder(button);
     }
 
     _removeApp(app) {
@@ -1043,6 +1057,7 @@ class WindowList extends St.Widget {
         this._settings.bind('display-all-workspaces',
             button, 'ignore-workspace', Gio.SettingsBindFlags.GET);
         this._windowList.add_child(button);
+        this._trackReorder(button);
     }
 
     _removeWindow(win) {
@@ -1121,6 +1136,7 @@ class WindowList extends St.Widget {
         this._windowSignals.clear();
 
         this._stopMonitoringDrag();
+        DND.removeDragMonitor(this._reorderMonitor);
 
         this._settings.disconnectObject();
         this._settings = null;
