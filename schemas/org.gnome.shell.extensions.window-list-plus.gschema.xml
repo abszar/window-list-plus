@@ -1,19 +1,20 @@
 <!--
 SPDX-FileCopyrightText: 2016 Florian Müllner <fmuellner@gnome.org>
+SPDX-FileCopyrightText: 2026 Abdelali
 
 SPDX-License-Identifier: GPL-2.0-or-later
 -->
 
 <schemalist gettext-domain="gnome-shell-extensions">
-  <enum id="org.gnome.shell.extensions.window-list.GroupingMode">
+  <enum id="org.gnome.shell.extensions.window-list-plus.GroupingMode">
     <value value="0" nick="never"/>
     <value value="1" nick="auto"/>
     <value value="2" nick="always"/>
   </enum>
-  <schema id="org.gnome.shell.extensions.window-list"
-          path="/org/gnome/shell/extensions/window-list/">
+  <schema id="org.gnome.shell.extensions.window-list-plus"
+          path="/org/gnome/shell/extensions/window-list-plus/">
     <key name="grouping-mode"
-         enum="org.gnome.shell.extensions.window-list.GroupingMode">
+         enum="org.gnome.shell.extensions.window-list-plus.GroupingMode">
       <default>'never'</default>
       <summary>When to group windows</summary>
       <description>
@@ -34,6 +35,15 @@ SPDX-License-Identifier: GPL-2.0-or-later
       <description>
         Whether to show the window list on all connected monitors or
         only on the primary one.
+      </description>
+    </key>
+    <key name="panel-height" type="i">
+      <range min="32" max="96"/>
+      <default>56</default>
+      <summary>Height of the window list</summary>
+      <description>
+        Height of the bar in logical pixels. Upstream Window List is about 45.
+        Icons are sized to match.
       </description>
     </key>
   </schema>

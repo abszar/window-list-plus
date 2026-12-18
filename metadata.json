@@ -1,0 +1,10 @@
+{
+  "uuid": "window-list-plus@abszar.github.io",
+  "name": "Window List Plus",
+  "description": "GNOME's Window List at the bottom of the screen, with drag-to-reorder buttons and an adjustable height.\nFork of the Window List extension from gnome-shell-extensions.",
+  "settings-schema": "org.gnome.shell.extensions.window-list-plus",
+  "gettext-domain": "gnome-shell-extensions",
+  "shell-version": ["46"],
+  "url": "https://github.com/abszar/window-list-plus",
+  "version": 1
+}

@@ -76,11 +76,6 @@
   background-color: #161616;
 }
 
-.window-button-icon {
-  width: 24px;
-  height: 24px;
-}
-
 .window-list-workspace-indicator .status-label-bin {
   background-color: rgba(200, 200, 200, 0.3);
   padding: 5px;

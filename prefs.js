@@ -81,6 +81,13 @@ class WindowListPrefsWidget extends Adw.PreferencesPage {
         });
         row.add_suffix(toggle);
         miscGroup.add(row);
+
+        const heightRow = Adw.SpinRow.new_with_range(32, 96, 2);
+        heightRow.title = _('Bar height');
+        heightRow.subtitle = _('In pixels; upstream Window List is about 45');
+        this._settings.bind('panel-height',
+            heightRow, 'value', Gio.SettingsBindFlags.DEFAULT);
+        miscGroup.add(heightRow);
     }
 }
 

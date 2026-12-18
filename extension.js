@@ -21,8 +21,10 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {WorkspaceIndicator} from './workspaceIndicator.js';
+import {iconSizeFor, reorderIndex} from './lib.js';
 
-const ICON_TEXTURE_SIZE = 24;
+// Set from the panel-height setting before the window lists are built.
+let iconSize = iconSizeFor(56);
 const DND_ACTIVATE_TIMEOUT = 500;
 
 const TOOLTIP_OFFSET = 6;
@@ -162,11 +164,11 @@ class WindowTitle extends St.BoxLayout {
     _updateIcon() {
         let app = Shell.WindowTracker.get_default().get_window_app(this._metaWindow);
         if (app) {
-            this._icon.child = app.create_icon_texture(ICON_TEXTURE_SIZE);
+            this._icon.child = app.create_icon_texture(iconSize);
         } else {
             this._icon.child = new St.Icon({
                 icon_name: 'icon-missing',
-                icon_size: ICON_TEXTURE_SIZE,
+                icon_size: iconSize,
             });
         }
     }
@@ -222,6 +224,27 @@ class BaseButton extends St.Button {
             visible: false,
         });
         Main.uiGroup.add_child(this._tooltip);
+
+        // Drag a button to reorder the list (see WindowList.handleDragOver).
+        this._delegate = this;
+        this._draggable = DND.makeDraggable(this, {timeoutThreshold: 200});
+        this._draggable.connect('drag-begin', () => {
+            this._removeLongPressTimeout();
+            // The clone follows the pointer; this button stays as an empty slot.
+            this.opacity = 0;
+        });
+        this._draggable.connect('drag-end', () => {
+            this.opacity = 255;
+        });
+    }
+
+    getDragActor() {
+        const [width, height] = this.allocation.get_size();
+        return new Clutter.Clone({source: this, width, height});
+    }
+
+    getDragActorSource() {
+        return this;
     }
 
     get active() {
@@ -547,7 +570,7 @@ class AppButton extends BaseButton {
 
         this._icon = new St.Bin({
             style_class: 'window-button-icon',
-            child: app.create_icon_texture(ICON_TEXTURE_SIZE),
+            child: app.create_icon_texture(iconSize),
         });
         this._multiWindowTitle.add_child(this._icon);
 
@@ -575,7 +598,7 @@ class AppButton extends BaseButton {
 
         this._textureCache = St.TextureCache.get_default();
         this._textureCache.connectObject('icon-theme-changed', () => {
-            this._icon.child = app.create_icon_texture(ICON_TEXTURE_SIZE);
+            this._icon.child = app.create_icon_texture(iconSize);
         }, this);
 
         this.app.connectObject('windows-changed',
@@ -717,6 +740,7 @@ class WindowList extends St.Widget {
         super({
             name: 'panel',
             style_class: 'bottom-panel solid',
+            style: `height: ${settings.get_int('panel-height')}px;`,
             reactive: true,
             track_hover: true,
             layout_manager: new Clutter.BinLayout(),
@@ -746,6 +770,7 @@ class WindowList extends St.Widget {
             this._windowList.layout_manager.spacing = spacing;
         });
         this._windowList.connect('scroll-event', this._onScrollEvent.bind(this));
+        this._windowList._delegate = this;
 
         let indicatorsBox = new St.BoxLayout({x_align: Clutter.ActorAlign.END});
         box.add_child(indicatorsBox);
@@ -858,6 +883,32 @@ class WindowList extends St.Widget {
         let active = children.findIndex(c => c.active);
         let newActive = Math.max(0, Math.min(active + diff, children.length - 1));
         children[newActive].activate();
+    }
+
+    _ownsButton(source) {
+        return source instanceof BaseButton &&
+               source.get_parent() === this._windowList;
+    }
+
+    handleDragOver(source, _dragActor, x, _y, _time) {
+        if (!this._ownsButton(source))
+            return DND.DragMotionResult.CONTINUE;
+
+        const children = this._windowList.get_children();
+        const slots = children.map(c => ({
+            center: c.allocation.x1 + c.allocation.get_width() / 2,
+            visible: c.visible,
+        }));
+        const from = children.indexOf(source);
+        const to = reorderIndex(slots, from, x);
+        if (to !== from)
+            this._windowList.set_child_at_index(source, to);
+
+        return DND.DragMotionResult.MOVE_DROP;
+    }
+
+    acceptDrop(source, _dragActor, _x, _y, _time) {
+        return this._ownsButton(source);
     }
 
     _updatePosition() {
@@ -1091,8 +1142,10 @@ export default class WindowListExtension extends Extension {
         this._windowLists = [];
 
         this._settings = this.getSettings();
-        this._settings.connectObject('changed::show-on-all-monitors',
-            () => this._buildWindowLists(), this);
+        this._settings.connectObject(
+            'changed::show-on-all-monitors', () => this._buildWindowLists(),
+            'changed::panel-height', () => this._buildWindowLists(),
+            this);
 
         Main.layoutManager.connectObject('monitors-changed',
             () => this._buildWindowLists(), this);
@@ -1105,6 +1158,7 @@ export default class WindowListExtension extends Extension {
         this._windowLists = [];
 
         let showOnAllMonitors = this._settings.get_boolean('show-on-all-monitors');
+        iconSize = iconSizeFor(this._settings.get_int('panel-height'));
 
         Main.layoutManager.monitors.forEach(monitor => {
             if (showOnAllMonitors || monitor === Main.layoutManager.primaryMonitor)
