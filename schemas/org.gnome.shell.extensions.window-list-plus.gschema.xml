@@ -93,6 +93,22 @@ SPDX-License-Identifier: GPL-2.0-or-later
         line that runs around the clock.
       </description>
     </key>
+    <key name="task-manager-shortcut-enabled" type="b">
+      <default>true</default>
+      <summary>Task Manager shortcut</summary>
+      <description>
+        Open GNOME System Monitor on its Processes tab with the shortcut in
+        task-manager-shortcut.
+      </description>
+    </key>
+    <key name="task-manager-shortcut" type="as">
+      <default><![CDATA[['<Control><Shift>Escape']]]></default>
+      <summary>Keys that open the Task Manager</summary>
+      <description>
+        Shortcut that opens GNOME System Monitor, Ctrl+Shift+Esc by default
+        like on Windows.
+      </description>
+    </key>
     <key name="button-order" type="as">
       <default>[]</default>
       <summary>Remembered button order</summary>

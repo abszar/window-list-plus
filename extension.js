@@ -43,6 +43,25 @@ const GroupingMode = {
 };
 
 /**
+ * Open GNOME System Monitor on its Processes tab, where a frozen app can be
+ * ended or killed. A running instance just comes forward.
+ */
+function openTaskManager() {
+    Util.spawn(['gnome-system-monitor', '--show-processes-tab']);
+}
+
+/**
+ * @param {Shell.App} app - the app of a window, or null
+ * @returns {boolean} - whether "Quit app" makes sense for it
+ */
+function canQuitApp(app) {
+    // Window-backed apps are stand-ins for windows with no .desktop file:
+    // quitting one is the same as closing its single window.
+    return !!app && !app.is_window_backed() &&
+        app.state === Shell.AppState.RUNNING;
+}
+
+/**
  * @param {Shell.App} app - an app
  * @returns {number} - the smallest stable sequence of the app's windows
  */
@@ -91,11 +110,21 @@ class WindowContextMenu extends PopupMenu.PopupMenu {
         });
         this.addMenuItem(this._resizeItem);
 
-        this._closeItem = new PopupMenu.PopupMenuItem(_('Close'));
+        this.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+
+        this._closeItem = new PopupMenu.PopupMenuItem(_('Close Window'));
         this._closeItem.connect('activate', () => {
             this._metaWindow.delete(global.get_current_time());
         });
         this.addMenuItem(this._closeItem);
+
+        // Every window of the app, like Quit in the top bar's app menu: the
+        // app's own quit action if it has one, else all its windows closed.
+        this._quitItem = new PopupMenu.PopupMenuItem('');
+        this._quitItem.connect('activate', () => {
+            this._app()?.request_quit();
+        });
+        this.addMenuItem(this._quitItem);
 
         this._metaWindow.connectObject(
             'notify::minimized', this._updateMinimizeItem.bind(this),
@@ -115,7 +144,16 @@ class WindowContextMenu extends PopupMenu.PopupMenu {
             this._moveItem.setSensitive(this._metaWindow.allows_move());
             this._resizeItem.setSensitive(this._metaWindow.allows_resize());
             this._closeItem.setSensitive(this._metaWindow.can_close());
+
+            const app = this._app();
+            this._quitItem.visible = canQuitApp(app);
+            if (this._quitItem.visible)
+                this._quitItem.label.text = _('Quit %s').format(app.get_name());
         });
+    }
+
+    _app() {
+        return Shell.WindowTracker.get_default().get_window_app(this._metaWindow);
     }
 
     _beginKeyboardGrab(grabOp, event) {
@@ -588,6 +626,12 @@ class AppContextMenu extends PopupMenu.PopupMenu {
             });
         });
         this.addMenuItem(item);
+
+        this._quitItem = new PopupMenu.PopupMenuItem('');
+        this._quitItem.connect('activate', () => {
+            this._appButton.app.request_quit();
+        });
+        this.addMenuItem(this._quitItem);
     }
 
     open(animate) {
@@ -600,6 +644,10 @@ class AppContextMenu extends PopupMenu.PopupMenu {
         this._unmaximizeItem.visible = windows.some(w => {
             return w.get_maximized() === Meta.MaximizeFlags.BOTH;
         });
+        const app = this._appButton.app;
+        this._quitItem.visible = canQuitApp(app);
+        if (this._quitItem.visible)
+            this._quitItem.label.text = _('Quit %s').format(app.get_name());
 
         super.open(animate);
     }
@@ -876,9 +924,7 @@ class WindowList extends St.Widget {
             Main.layoutManager.dummyCursor, 0.5, St.Side.BOTTOM);
         // GNOME System Monitor, opened on its Processes tab (where an app can
         // be force-quit); a running instance just comes forward.
-        this._barMenu.addAction(_('Task Manager'), () => {
-            Util.spawn(['gnome-system-monitor', '--show-processes-tab']);
-        });
+        this._barMenu.addAction(_('Task Manager'), openTaskManager);
         this._barMenu.addAction(_('Window List Plus Settings'), () => {
             Extension.lookupByURL(import.meta.url).openPreferences();
         });
@@ -1397,7 +1443,10 @@ export default class WindowListExtension extends Extension {
         this._settings.connectObject(
             'changed::show-on-all-monitors', () => this._buildWindowLists(),
             'changed::panel-height', () => this._buildWindowLists(),
+            'changed::task-manager-shortcut-enabled',
+            () => this._updateTaskManagerShortcut(),
             this);
+        this._updateTaskManagerShortcut();
 
         Main.layoutManager.connectObject('monitors-changed',
             () => this._buildWindowLists(), this);
@@ -1418,10 +1467,24 @@ export default class WindowListExtension extends Extension {
         });
     }
 
+    _updateTaskManagerShortcut() {
+        // Ctrl+Shift+Esc by default, like Windows; reachable even when the
+        // bar is hidden behind a full-screen window.
+        Main.wm.removeKeybinding('task-manager-shortcut');
+        if (!this._settings.get_boolean('task-manager-shortcut-enabled'))
+            return;
+        Main.wm.addKeybinding('task-manager-shortcut', this._settings,
+            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW |
+            Shell.ActionMode.POPUP,
+            openTaskManager);
+    }
+
     disable() {
         if (!this._windowLists)
             return;
 
+        Main.wm.removeKeybinding('task-manager-shortcut');
         Main.layoutManager.disconnectObject(this);
         this._settings.disconnectObject(this);
         this._settings = null;

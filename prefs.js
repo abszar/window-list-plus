@@ -154,6 +154,19 @@ class WindowListPrefsWidget extends Adw.PreferencesPage {
             this._settings.bind('show-clock',
                 row, 'sensitive', Gio.SettingsBindFlags.GET);
         }
+
+        const taskGroup = new Adw.PreferencesGroup({
+            title: _('Task Manager'),
+        });
+        this.add(taskGroup);
+
+        const shortcutRow = new Adw.SwitchRow({
+            title: _('Open it with Ctrl+Shift+Esc'),
+            subtitle: _('Opens System Monitor on its Processes tab, to end a frozen app'),
+        });
+        this._settings.bind('task-manager-shortcut-enabled',
+            shortcutRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        taskGroup.add(shortcutRow);
     }
 }
 
