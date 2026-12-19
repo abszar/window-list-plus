@@ -1434,6 +1434,7 @@ export default class WindowListExtension extends Extension {
         super(metadata);
 
         this._windowLists = null;
+        this._taskManagerShortcut = false;
     }
 
     enable() {
@@ -1470,7 +1471,7 @@ export default class WindowListExtension extends Extension {
     _updateTaskManagerShortcut() {
         // Ctrl+Shift+Esc by default, like Windows; reachable even when the
         // bar is hidden behind a full-screen window.
-        Main.wm.removeKeybinding('task-manager-shortcut');
+        this._removeTaskManagerShortcut();
         if (!this._settings.get_boolean('task-manager-shortcut-enabled'))
             return;
         Main.wm.addKeybinding('task-manager-shortcut', this._settings,
@@ -1478,13 +1479,22 @@ export default class WindowListExtension extends Extension {
             Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW |
             Shell.ActionMode.POPUP,
             openTaskManager);
+        this._taskManagerShortcut = true;
+    }
+
+    _removeTaskManagerShortcut() {
+        // Removing a binding that was never added logs a warning
+        if (!this._taskManagerShortcut)
+            return;
+        Main.wm.removeKeybinding('task-manager-shortcut');
+        this._taskManagerShortcut = false;
     }
 
     disable() {
         if (!this._windowLists)
             return;
 
-        Main.wm.removeKeybinding('task-manager-shortcut');
+        this._removeTaskManagerShortcut();
         Main.layoutManager.disconnectObject(this);
         this._settings.disconnectObject(this);
         this._settings = null;
